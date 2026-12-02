@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090e1a">
+  <title>Earthquake Analytics</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="/main.js" defer></script>
+</head>
+
+<body>
+  <div class="app-shell">
+
+    <div class="loadbar" id="loadbar"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">✦</div>
+        <div>
+          <div class="brand-name">EARTH<span>QUAKE</span></div>
+          <div class="brand-caption">ANALYTICS PLATFORM</div>
+        </div>
+      </div>
+
+      <div class="side-label">WORKSPACE</div>
+      <div class="side-current">
+        <span class="live-dot"></span>
+        <span>Earthquake Overview</span>
+      </div>
+
+      <div class="side-label filter-heading">DATA FILTERS</div>
+
+      <section class="filter-section">
+        <div class="filter-title">
+          <span>Magnitudo</span>
+          <span class="filter-unit">MAG</span>
+        </div>
+        <div class="range-values" id="magVal">- sampai -</div>
+        <div class="dual-slider" id="dualMag">
+          <div class="dual-track"></div>
+          <div class="dual-fill"></div>
+          <input class="dual-min" type="range" aria-label="Magnitudo minimum">
+          <input class="dual-max" type="range" aria-label="Magnitudo maksimum">
+        </div>
+        <div class="range-labels"><span>Minimum</span><span>Maksimum</span></div>
+      </section>
+
+      <section class="filter-section">
+        <div class="filter-title">
+          <span>Kedalaman</span>
+          <span class="filter-unit">KM</span>
+        </div>
+        <div class="range-values" id="depthVal">- sampai - km</div>
+        <div class="dual-slider" id="dualDepth">
+          <div class="dual-track"></div>
+          <div class="dual-fill"></div>
+          <input class="dual-min" type="range" aria-label="Kedalaman minimum">
+          <input class="dual-max" type="range" aria-label="Kedalaman maksimum">
+        </div>
+        <div class="range-labels"><span>Dangkal</span><span>Dalam</span></div>
+      </section>
+
+      <section class="filter-section" id="dateField" hidden>
+        <div class="filter-title">
+          <span>Rentang Waktu</span>
+          <span class="filter-unit">UTC</span>
+        </div>
+        <label class="input-label" for="dateStart">Dari tanggal</label>
+        <input class="date-input" id="dateStart" type="date">
+        <label class="input-label" for="dateEnd">Sampai tanggal</label>
+        <input class="date-input" id="dateEnd" type="date">
+      </section>
+
+      <section class="filter-section">
+        <div class="filter-title">
+          <span>Kelompok Cluster</span>
+          <span class="filter-unit">DBSCAN</span>
+        </div>
+        <div class="chip-actions">
+          <button id="btnAll" class="text-action" type="button">Pilih semua</button>
+          <button id="btnNone" class="text-action" type="button">Hapus semua</button>
+        </div>
+        <div id="clusterChips" class="cluster-chips"></div>
+      </section>
+
+      <button class="reset-button" id="btnReset" type="button">
+        <span>↺</span> Reset semua filter
+      </button>
+
+      <div class="sidebar-footer">
+        <div class="footer-mark">EA</div>
+        <div>
+          <strong>Earthquake Analytics</strong>
+          <small>Data-driven earthquake insights</small>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main-content">
+
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu" id="filterToggle" type="button" aria-label="Buka filter">☰</button>
+          <div>
+            <div class="breadcrumb">WORKSPACE <span>/</span> ANALYTICS</div>
+            <h1>Earthquake <span>Analytics</span></h1>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="system-status">
+            <span class="live-dot"></span>
+            SYSTEM READY
+          </div>
+          <a class="download-button" id="btnDownload" href="/api/download">
+            <span>↓</span> Export Data
+          </a>
+        </div>
+      </header>
+
+      <section class="intro">
+        <div>
+          <div class="eyebrow"><span></span> SEISMIC DATA INTELLIGENCE</div>
+          <h2>Memahami pola di balik <span>setiap gempa.</span></h2>
+          <p>Eksplorasi persebaran, karakteristik, dan pengelompokan aktivitas gempa bumi melalui analisis data dan algoritma DBSCAN.</p>
+        </div>
+        <div class="intro-decoration">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="orbit-core">⌁</div>
+          <span class="orbit-label">SEISMIC<br>MONITOR</span>
+        </div>
+      </section>
+
+      <div class="error-box" id="errorBox" hidden></div>
+
+      <div class="count-row">
+        <div class="result-indicator"><span class="live-dot"></span> HASIL ANALISIS</div>
+        <div id="countInfo">Memuat data gempa...</div>
+      </div>
+
+      <!-- EMPTY STATE -->
+      <section class="empty-box" id="emptyBox" hidden>
+        <div class="empty-icon">⌕</div>
+        <h3>Tidak ada data yang ditemukan</h3>
+        <p>Coba ubah filter magnitudo, kedalaman, tanggal, atau cluster.</p>
+      </section>
+
+      <div id="content">
+
+        <!-- METRIC CARDS -->
+        <section class="metric-grid">
+          <article class="metric-card metric-primary">
+            <div class="metric-top">
+              <span class="metric-icon">◈</span>
+              <span class="metric-tag">TOTAL EVENT</span>
+            </div>
+            <div class="metric-value" id="mTotal">-</div>
+            <div class="metric-label">Total kejadian gempa</div>
+            <div class="metric-bottom"><span class="metric-line"></span> Berdasarkan filter aktif</div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span class="metric-icon orange">⌁</span>
+              <span class="metric-tag">AVERAGE</span>
+            </div>
+            <div class="metric-value" id="mMean">-</div>
+            <div class="metric-label">Rata-rata magnitudo</div>
+            <div class="metric-bottom" id="mMeanSub">Kategori -</div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span class="metric-icon red">↗</span>
+              <span class="metric-tag">MAXIMUM</span>
+            </div>
+            <div class="metric-value" id="mMax">-</div>
+            <div class="metric-label">Magnitudo tertinggi</div>
+            <div class="metric-bottom" id="mMaxSub">Kategori -</div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span class="metric-icon purple">◎</span>
+              <span class="metric-tag">CLUSTER</span>
+            </div>
+            <div class="metric-value" id="mCluster">-</div>
+            <div class="metric-label">Jumlah cluster</div>
+            <div class="metric-bottom">Kelompok hasil DBSCAN</div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span class="metric-icon muted-icon">×</span>
+              <span class="metric-tag">NOISE</span>
+            </div>
+            <div class="metric-value" id="mNoise">-</div>
+            <div class="metric-label">Data noise</div>
+            <div class="metric-bottom" id="mNoiseSub">- dari data</div>
+          </article>
+        </section>
+
+        <!-- SUMMARY -->
+        <section class="summary-grid">
+          <article class="panel-card summary-card">
+            <div class="section-heading">
+              <div>
+                <span class="section-kicker">OVERVIEW</span>
+                <h3>Ringkasan Analisis</h3>
+              </div>
+              <span class="heading-symbol">✳</span>
+            </div>
+            <ul id="summaryList" class="summary-list"></ul>
+          </article>
+
+          <article class="panel-card insight-card">
+            <div class="section-heading">
+              <div>
+                <span class="section-kicker">KEY FINDINGS</span>
+                <h3>Insight Data</h3>
+              </div>
+              <span class="insight-badge">AUTO INSIGHT</span>
+            </div>
+            <div id="insights" class="insights-grid"></div>
+          </article>
+        </section>
+
+        <!-- TABS -->
+        <section class="analysis-section">
+          <div class="analysis-heading">
+            <div>
+              <span class="section-kicker">DATA EXPLORATION</span>
+              <h3>Eksplorasi Data Gempa</h3>
+            </div>
+            <span class="analysis-caption">INTERACTIVE ANALYTICS</span>
+          </div>
+
+          <nav class="tabs">
+            <button class="tab active" data-tab="peta" type="button"><span>⌖</span> Persebaran</button>
+            <button class="tab" data-tab="cluster" type="button"><span>◉</span> Analisis Cluster</button>
+            <button class="tab" data-tab="dist" type="button"><span>▥</span> Distribusi</button>
+            <button class="tab" data-tab="data" type="button"><span>▤</span> Data Gempa</button>
+          </nav>
+
+          <!-- MAP TAB -->
+          <section class="panel tab-panel" id="panel-peta">
+            <div class="panel-card chart-card">
+              <div class="chart-heading">
+                <div>
+                  <h4>Peta Persebaran Gempa</h4>
+                  <p>Lokasi kejadian berdasarkan koordinat geografis dan cluster.</p>
+                </div>
+                <div class="chart-control">
+                  <label for="projSelect">Proyeksi</label>
+                  <select id="projSelect">
+                    <option value="natural earth">Natural Earth</option>
+                    <option value="equirectangular">Equirectangular</option>
+                    <option value="orthographic">Orthographic</option>
+                    <option value="mercator">Mercator</option>
+                  </select>
+                </div>
+              </div>
+              <div class="plot map-plot" id="chMap"></div>
+              <div class="chart-footnote"><span class="live-dot"></span> Arahkan kursor ke titik untuk melihat detail gempa.</div>
+            </div>
+          </section>
+
+          <!-- CLUSTER TAB -->
+          <section class="panel tab-panel" id="panel-cluster" hidden>
+            <div class="chart-grid two-columns">
+              <article class="panel-card chart-card">
+                <div class="chart-heading">
+                  <div><h4>Jumlah Gempa per Cluster</h4><p>Perbandingan jumlah kejadian di setiap kelompok.</p></div>
+                </div>
+                <div class="plot" id="chBar"></div>
+              </article>
+              <article class="panel-card chart-card">
+                <div class="chart-heading">
+                  <div><h4>Proporsi Cluster</h4><p>Persentase kontribusi setiap kelompok.</p></div>
+                </div>
+                <div class="plot" id="chPie"></div>
+              </article>
+            </div>
+
+            <article class="panel-card table-card">
+              <div class="chart-heading">
+                <div><h4>Karakteristik Setiap Cluster</h4><p>Ringkasan statistik dan titik pusat kelompok.</p></div>
+                <span class="table-badge">DBSCAN RESULT</span>
+              </div>
+              <div class="table-scroll">
+                <table id="clusterTable" class="data-table"></table>
+              </div>
+            </article>
+          </section>
+
+          <!-- DISTRIBUTION TAB -->
+          <section class="panel tab-panel" id="panel-dist" hidden>
+            <div class="chart-grid two-columns">
+              <article class="panel-card chart-card">
+                <div class="chart-heading">
+                  <div><h4>Distribusi Magnitudo</h4><p>Histogram dan box plot kekuatan gempa.</p></div>
+                </div>
+                <div class="plot" id="chMag"></div>
+              </article>
+              <article class="panel-card chart-card">
+                <div class="chart-heading">
+                  <div><h4>Kategori Kekuatan</h4><p>Jumlah kejadian berdasarkan kategori magnitudo.</p></div>
+                </div>
+                <div class="plot" id="chKatMag"></div>
+              </article>
+              <article class="panel-card chart-card">
+                <div class="chart-heading">
+                  <div><h4>Kategori Kedalaman</h4><p>Perbandingan gempa berdasarkan kedalaman.</p></div>
+                </div>
+                <div class="plot" id="chKatDepth"></div>
+              </article>
+              <article class="panel-card chart-card">
+                <div class="chart-heading">
+                  <div><h4>Magnitudo vs Kedalaman</h4><p>Hubungan kekuatan dan kedalaman tiap kejadian.</p></div>
+                </div>
+                <div class="plot" id="chScatter"></div>
+              </article>
+            </div>
+
+            <article class="panel-card chart-card trend-card" id="trendCard" hidden>
+              <div class="chart-heading">
+                <div><h4>Tren Kejadian Gempa</h4><p>Perubahan jumlah kejadian berdasarkan waktu.</p></div>
+              </div>
+              <div class="plot" id="chTrend"></div>
+            </article>
+          </section>
+
+          <!-- DATA TAB -->
+          <section class="panel tab-panel" id="panel-data" hidden>
+            <article class="panel-card table-card">
+              <div class="chart-heading data-heading">
+                <div><h4>Data Kejadian Gempa</h4><p>Telusuri, urutkan, dan lihat detail data hasil analisis.</p></div>
+                <input id="tableSearch" class="search-input" type="search" placeholder="⌕  Cari lokasi atau cluster...">
+              </div>
+              <div class="table-scroll">
+                <table id="dataTable" class="data-table"></table>
+              </div>
+              <div class="pager" id="pager"></div>
+            </article>
+
+            <article class="panel-card table-card stats-card">
+              <div class="chart-heading">
+                <div><h4>Statistik Deskriptif</h4><p>Ringkasan statistik magnitudo dan kedalaman.</p></div>
+                <span class="table-badge">DESCRIPTIVE STATISTICS</span>
+              </div>
+              <div class="table-scroll">
+                <table id="statsTable" class="data-table compact-table"></table>
+              </div>
+            </article>
+          </section>
+        </section>
+
+      </div>
+
+      <footer class="main-footer">
+        <div><span class="footer-brand">EARTHQUAKE ANALYTICS</span> <span class="footer-separator">/</span> DATA INTELLIGENCE</div>
+        <div>Powered by <strong>DBSCAN</strong> · Built for exploration</div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
